@@ -49,7 +49,7 @@ struct ReflectedMember {
 
 template<typename T>
 consteval size_t get_member_count() {
-    auto members = std::meta::members_of(^^T, std::meta::access_context::unchecked());
+    std::vector<std::meta::info> members = std::meta::members_of(^^T, std::meta::access_context::current());
     return members.size();
 }
 
@@ -57,9 +57,9 @@ consteval size_t get_member_count() {
 // (which is only valid at compile-time) and copy the relevant information (names and kinds) into a 
 // std::array of std::string_view (or a custom struct), which can then be returned and used at runtime
 template<typename T>
-consteval auto get_type_members() {
+consteval std::array<ReflectedMember, get_member_count<T>()> get_type_members() {
     constexpr size_t N = get_member_count<T>();
-    auto members = std::meta::members_of(^^T, std::meta::access_context::unchecked());
+    std::vector<std::meta::info> members = std::meta::members_of(^^T, std::meta::access_context::current());
     std::array<ReflectedMember, N> result{};
     
     for (size_t i = 0; i < N; ++i) {
@@ -90,9 +90,9 @@ int main() {
     
     // Test 1: Basic reflection operator ^^
     // This creates a reflection of the type
-    constexpr auto point_reflection = ^^Point;
-    constexpr auto status_reflection = ^^Status;
-    constexpr auto int_reflection = ^^int;
+    constexpr std::meta::info point_reflection = ^^Point;
+    constexpr std::meta::info status_reflection = ^^Status;
+    constexpr std::meta::info int_reflection = ^^int;
     
     std::cout << "✓ Successfully created type reflections using ^^ operator\n";
     std::cout << "  - Reflected Point struct\n";
@@ -116,14 +116,14 @@ int main() {
     std::cout << "Testing std::meta query functions...\n";
     
     // Try the reflection type query
-    constexpr auto is_refl = std::meta::is_reflection_type(^^std::meta::info);
+    constexpr bool is_refl = std::meta::is_reflection_type(^^std::meta::info);
     std::cout << "  is_reflection_type(^^std::meta::info): " << is_refl << "\n";
     
     // Test fundamental type queries
-    constexpr auto int_is_integral = std::meta::is_integral_type(^^int);
-    constexpr auto point_is_class = std::meta::is_class_type(^^Point);
-    constexpr auto status_is_enum = std::meta::is_enum_type(^^Status);
-    constexpr auto double_is_floating = std::meta::is_floating_point_type(^^double);
+    constexpr bool int_is_integral = std::meta::is_integral_type(^^int);
+    constexpr bool point_is_class = std::meta::is_class_type(^^Point);
+    constexpr bool status_is_enum = std::meta::is_enum_type(^^Status);
+    constexpr bool double_is_floating = std::meta::is_floating_point_type(^^double);
     
     std::cout << "  is_integral_type(^^int): " << int_is_integral << "\n";
     std::cout << "  is_class_type(^^Point): " << point_is_class << "\n";
@@ -131,8 +131,8 @@ int main() {
     std::cout << "  is_floating_point_type(^^double): " << double_is_floating << "\n";
     
     // Test composite type categories
-    constexpr auto int_ptr_is_pointer = std::meta::is_pointer_type(^^int*);
-    constexpr auto int_ref_is_reference = std::meta::is_reference_type(^^int&);
+    constexpr bool int_ptr_is_pointer = std::meta::is_pointer_type(^^int*);
+    constexpr bool int_ref_is_reference = std::meta::is_reference_type(^^int&);
     std::cout << "  is_pointer_type(^^int*): " << int_ptr_is_pointer << "\n";
     std::cout << "  is_reference_type(^^int&): " << int_ref_is_reference << "\n";
     
@@ -140,20 +140,20 @@ int main() {
     
     std::cout << "\n=== Test 4: Type Relation Queries ===\n";
     // Test type comparison
-    constexpr auto int_same_int = std::meta::is_same_type(^^int, ^^int);
-    constexpr auto int_same_double = std::meta::is_same_type(^^int, ^^double);
+    constexpr bool int_same_int = std::meta::is_same_type(^^int, ^^int);
+    constexpr bool int_same_double = std::meta::is_same_type(^^int, ^^double);
     std::cout << "  is_same_type(^^int, ^^int): " << int_same_int << "\n";
     std::cout << "  is_same_type(^^int, ^^double): " << int_same_double << "\n";
     
     // Test type transformations
-    constexpr auto const_int_reflection = std::meta::add_const(^^int);
-    constexpr auto volatile_int_reflection = std::meta::add_volatile(^^int);
-    constexpr auto cv_int_reflection = std::meta::add_cv(^^int);
+    constexpr std::meta::info const_int_reflection = std::meta::add_const(^^int);
+    constexpr std::meta::info volatile_int_reflection = std::meta::add_volatile(^^int);
+    constexpr std::meta::info cv_int_reflection = std::meta::add_cv(^^int);
     std::cout << "\n  Type transformations (add_const, add_volatile, add_cv): ✓\n";
     
     // Test removal transformations
-    constexpr auto removed_const = std::meta::remove_const(^^const int);
-    constexpr auto removed_cv = std::meta::remove_cv(^^const volatile int);
+    constexpr std::meta::info removed_const = std::meta::remove_const(^^const int);
+    constexpr std::meta::info removed_cv = std::meta::remove_cv(^^const volatile int);
     std::cout << "  Type transformations (remove_const, remove_cv): ✓\n";
     
     std::cout << "\n✓ Type relation and transformation queries work!\n";
@@ -180,7 +180,7 @@ int main() {
     std::cout << "\n=== Test 6: CObject Class Member Reflection ===\n";
     std::cout << "Reflecting on CObject class using std::meta::members_of...\n";
     
-    constexpr auto members = get_type_members<CObject>();
+    constexpr std::array<ReflectedMember, get_member_count<CObject>()> members = get_type_members<CObject>();
     std::cout << "CObject has " << members.size() << " members:\n";
     
     for (size_t i = 0; i < members.size(); ++i) {
