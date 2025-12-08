@@ -11,6 +11,9 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # Use CXX_FLAGS to set both standard and reflection flag
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++2c -freflection")
 
+# Export a compile_commands.json for language servers / tools
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 add_executable(gcc-cpp26 main.cpp)
 
 include(CTest)
