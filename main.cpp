@@ -1,6 +1,9 @@
 #include <iostream>
 #include <string>
 #include <meta>
+#include <vector>
+#include <array>
+#include <string_view>
 
 struct Point {
     int x;
@@ -13,6 +16,74 @@ enum class Status {
     Running,
     Done
 };
+
+class CObject {
+public:
+    int id;
+    std::string name;
+    double value;
+    
+    CObject() : id(0), name(""), value(0.0) {}
+    
+    void initialize() {
+        id = 1;
+        name = "Object1";
+        value = 42.0;
+    }
+    
+    void print() const {
+        std::cout << "CObject[id=" << id << ", name=" << name << ", value=" << value << "]\n";
+    }
+    
+    int getId() const { return id; }
+    void setId(int newId) { id = newId; }
+    
+private:
+    int internalState;
+};
+
+struct ReflectedMember {
+    std::string_view name;
+    std::string_view kind;
+};
+
+template<typename T>
+consteval size_t get_member_count() {
+    auto members = std::meta::members_of(^^T, std::meta::access_context::unchecked());
+    return members.size();
+}
+
+//The key was to use a consteval helper function to iterate over the std::vector returned by members_of 
+// (which is only valid at compile-time) and copy the relevant information (names and kinds) into a 
+// std::array of std::string_view (or a custom struct), which can then be returned and used at runtime
+template<typename T>
+consteval auto get_type_members() {
+    constexpr size_t N = get_member_count<T>();
+    auto members = std::meta::members_of(^^T, std::meta::access_context::unchecked());
+    std::array<ReflectedMember, N> result{};
+    
+    for (size_t i = 0; i < N; ++i) {
+        //constructor and destructor does not have identifiers
+        if (std::meta::has_identifier(members[i])) {
+            result[i].name = std::meta::identifier_of(members[i]);
+        } else {
+            result[i].name = "<unnamed>";
+        }
+        
+        if (std::meta::is_constructor(members[i])) {
+            result[i].kind = "constructor";
+        } else if (std::meta::is_destructor(members[i])) {
+            result[i].kind = "destructor";
+        } else if (std::meta::is_function(members[i])) {
+            result[i].kind = "function";
+        } else if (std::meta::is_nonstatic_data_member(members[i])) {
+            result[i].kind = "data member";
+        } else {
+            result[i].kind = "other";
+        }
+    }
+    return result;
+}
 
 int main() {
     std::cout << "=== C++26 Reflection with GCC 16 ===\n\n";
@@ -104,6 +175,20 @@ int main() {
     std::cout << "  - Type relations (is_same_type)\n";
     std::cout << "  - Type transformations (add_const, remove_cv, etc.)\n";
     std::cout << "  Note: Some advanced features may still cause compiler crashes\n";
+    
+    // Test 6: Reflecting on CObject class members  
+    std::cout << "\n=== Test 6: CObject Class Member Reflection ===\n";
+    std::cout << "Reflecting on CObject class using std::meta::members_of...\n";
+    
+    constexpr auto members = get_type_members<CObject>();
+    std::cout << "CObject has " << members.size() << " members:\n";
+    
+    for (size_t i = 0; i < members.size(); ++i) {
+        std::cout << "  [" << i << "] " << members[i].name 
+                  << " (" << members[i].kind << ")\n";
+    }
+    
+    std::cout << "\n✓ Successfully reflected on CObject members using members_of!\n";
     
     return 0;
 }
